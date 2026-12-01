@@ -8,7 +8,7 @@ from . import config, db, metrics, niches
 from .util import iso, now, parse, to_int
 
 SORTS = {"title", "niche", "age_days", "subscribers", "avg_views", "best_views", "best_score", "best_duration",
-         "best_vph", "gain_24h", "gain_48h", "gain_7d", "subs_gain"}
+         "best_vph", "gain_24h", "gain_48h", "gain_7d", "subs_gain", "best_earn", "rpm_high"}
 
 
 def _num(f, key):
@@ -31,8 +31,7 @@ def _build(con, f, statuses):
     r = db.rules(con)
     marks = ",".join("?" * len(statuses))
     where, args = [f"status IN ({marks})"], list(statuses)
-    for key, col in (("niche", "niche"), ("subniche", "subniche"), ("style", "content_style"),
-                     ("rpm", "estimated_rpm_tier")):
+    for key, col in (("niche", "niche"), ("subniche", "subniche"), ("style", "content_style")):
         if f.get(key):
             where.append(f"{col}=?")
             args.append(f[key])
@@ -55,7 +54,7 @@ def _build(con, f, statuses):
     # la duración mínima nunca baja de "más de 4 min"
     min_dur = max(config.MIN_SECONDS, int((_num(f, "min_minutes") or 4) * 60))
     max_dur = _num(f, "max_minutes")
-    max_age = _num(f, "max_age_days")
+    max_age, min_age = _num(f, "max_age_days"), _num(f, "min_age_days")
     min_views, min_score = _num(f, "min_views"), _num(f, "min_score")
     min_vph, min_gain, min_subs = _num(f, "min_vph"), _num(f, "min_gain"), _num(f, "min_subs_gain")
     window = f.get("gain_window") if f.get("gain_window") in metrics.WINDOWS else "24h"
@@ -74,7 +73,10 @@ def _build(con, f, statuses):
     rows = []
     for c in chans:
         age = metrics.age_days(c["created_at"], at)
-        if max_age and (age is None or age > max_age):
+        if (max_age and (age is None or age > max_age)) or (min_age and (age is None or age < min_age)):
+            continue
+        rpm = niches.rpm_estimate(c["estimated_rpm_tier"], c["niche"], c["locked_fields"])
+        if f.get("rpm") and (rpm is None or rpm["tier"] != f["rpm"]):
             continue
         snaps = csnaps.get(c["id"], [])
         subs_gain = metrics.gain(snaps, "subscribers", metrics.WINDOWS[window])
@@ -115,7 +117,10 @@ def _build(con, f, statuses):
                 "id": v["id"], "title": v["title"], "published": (v["published_at"] or "")[:10], "duration": d,
                 "views": views, "thumbnail": v["thumbnail"], "score_subs": by_subs, "score_avg": by_avg,
                 "score": score, "outlier": is_outlier, "vph": shown, "vph_recent": vph is not None,
-                "gain_24h": gains["24h"], "gain_48h": gains["48h"], "gain_7d": gains["7d"]})
+                "gain_24h": gains["24h"], "gain_48h": gains["48h"], "gain_7d": gains["7d"],
+                # ingresos estimados con anuncios = visitas / 1000 x RPM (orientativo)
+                "earn_low": rpm and views / 1000 * rpm["low"], "earn_high": rpm and views / 1000 * rpm["high"],
+                "earn": rpm and views / 1000 * rpm["high"]})
         if video_filter and not passing:
             continue
         passing.sort(key=lambda v: (v["outlier"], v["score"], v["views"]), reverse=True)
@@ -132,7 +137,8 @@ def _build(con, f, statuses):
             "locked_fields": c["locked_fields"], "status": c["status"], "status_reason": c["status_reason"],
             "status_locked": bool(c["status_locked"]), "age_days": age,
             "age_months": None if age is None else round(age / 30.44, 1), "subscribers": c["subscribers"],
-            "avg_views": avg, "subs_gain": subs_gain,
+            "avg_views": avg, "subs_gain": subs_gain, "rpm": rpm, "rpm_high": rpm and rpm["high"],
+            "best_earn": best and best["earn"],
             "tags": [{"id": t["id"], "name": t["name"]} for t in tags.get(c["id"], [])],
             "videos": passing,
             "best_views": best and best["views"], "best_score": best and best["score"],
@@ -164,7 +170,7 @@ def channels(con, f, page_size=50):
     return _page(_sorted(rows, sort, f.get("dir") == "asc"), f, page_size)
 
 
-VIDEO_SORTS = {"score", "views", "vph", "published", "gain_24h"}
+VIDEO_SORTS = {"score", "views", "vph", "published", "gain_24h", "earn"}
 
 
 def videos(con, f, page_size=24):

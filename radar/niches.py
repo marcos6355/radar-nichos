@@ -67,6 +67,35 @@ NICHES = {
                              r"woodworking|carpinter|interior design|decoraci[oó]n|cleaning|limpieza", ()),
 }
 OTHER = "Otros"   # lo que ninguna regla reconoce: nunca se usa la frase de búsqueda como nombre de nicho
+
+# RPM = dólares que cobra el creador por cada 1.000 visitas con anuncios. Valores ORIENTATIVOS para vídeos largos
+# con público de países de renta alta; en español o con público de países con menos publicidad, bastante menos.
+RPM_TIERS = {"Bajo": (1.0, 3.0), "Medio": (3.0, 8.0), "Alto": (8.0, 20.0)}
+RPM_BY_NICHE = {
+    "Finanzas y negocios": "Alto", "Inmobiliaria": "Alto",
+    "Tecnología e IA": "Medio", "Educación y aprendizaje": "Medio", "Psicología y desarrollo": "Medio",
+    "Salud y fitness": "Medio", "Ciencia y espacio": "Medio", "Política y actualidad": "Medio", "Historia": "Medio",
+    "Geografía y países": "Medio", "True crime": "Medio", "Motor": "Medio", "Hogar y manualidades": "Medio",
+    "Cocina": "Medio", "Viajes": "Medio", "Misterio y conspiración": "Medio",
+    "Mitología y religión": "Bajo", "Infantil": "Bajo", "Música": "Bajo", "Videojuegos": "Bajo", "Humor y comedia": "Bajo",
+    "Relajación y sueño": "Bajo", "Animación": "Bajo", "Historias narradas": "Bajo", "Terror y relatos": "Bajo",
+    "Películas y series": "Bajo", "Curiosidades y rankings": "Bajo", "Naturaleza y animales": "Bajo",
+    "Desastres y supervivencia": "Bajo", "Deportes": "Bajo", OTHER: "Bajo",
+}
+
+
+def rpm_estimate(tier, niche, locked_fields="[]"):
+    """RPM estimado del canal: el que puso la IA o tú a mano, y si no, el típico de su nicho.
+    Devuelve {"tier", "low", "high", "source"} (source: manual / ia / nicho) o None."""
+    source = "nicho"
+    if tier in RPM_TIERS:
+        source = "manual" if "estimated_rpm_tier" in json.loads(locked_fields or "[]") else "ia"
+    else:
+        tier = RPM_BY_NICHE.get(niche)
+    if tier not in RPM_TIERS:
+        return None
+    low, high = RPM_TIERS[tier]
+    return {"tier": tier, "low": low, "high": high, "source": source}
 _PATTERNS = {name: re.compile(r"\b(?:" + words + ")", re.I) for name, (words, _) in NICHES.items()}
 _GENERIC_TOPICS = ("Entertainment", "Lifestyle (sociology)", "Society", "Knowledge")
 

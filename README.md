@@ -28,6 +28,14 @@ de esa lista y pone el detalle en el subnicho. Al arrancar, los canales con un n
 reclasifican (lo editado a mano no se toca). El desplegable solo muestra nichos con vídeos y cuántos canales tienen.
 Para añadir un nicho: una entrada en `NICHES` de `radar/niches.py`.
 
+## Filtros y RPM estimado
+- **Visitas del vídeo ≥** (por defecto 20.000; "Limpiar" vuelve a ese valor, vacío = sin mínimo) y **Edad del canal**
+  con mínimo y máximo en días o en meses, siempre a la vista arriba.
+- **RPM estimado** = dólares por cada 1.000 visitas con anuncios. Es **orientativo**: sale de la IA o de lo que pongas a
+  mano y, si no hay, del típico de su nicho (`RPM_BY_NICHE` en `radar/niches.py`: Bajo $1-3, Medio $3-8, Alto $8-20,
+  pensado para vídeos largos con público de países de renta alta; en español sale menos).
+- **Ingresos est.** de cada vídeo = visitas / 1.000 x RPM (un rango). No son datos reales de ningún canal.
+
 ## Estados automáticos (reglas editables en el panel)
 - **En seguimiento:** canal de <= 180 días con un outlier o un vídeo de >= 25.000 visitas, o un pico de crecimiento.
 - **Outlier:** al menos **10.000 visitas** y >= 3x la media del canal **o** >= 3x sus suscriptores.

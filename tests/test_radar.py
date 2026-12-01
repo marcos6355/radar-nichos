@@ -288,6 +288,25 @@ class FlowTests(Base):
         self.assertNotIn("Historia", facets["niches"])  # un nicho que solo tiene Shorts archivados no aparece
         self.assertEqual(facets["niche_counts"]["Finanzas y negocios"], 1)
 
+    def test_rpm_estimate_age_and_views_filters(self):
+        self.channel("UCfin", niche="Finanzas y negocios", created_at=ago(days=100))
+        self.channel("UCkid", niche="Infantil", created_at=ago(days=10))
+        self.channel("UCia", niche="Infantil", estimated_rpm_tier="Alto", created_at=ago(days=50))
+        for cid in ("UCfin", "UCkid", "UCia"):
+            self.video("v" + cid, cid, views=50_000)
+        rows = {r["id"]: r for r in query.channels(self.con, {"tab": "radar"})["rows"]}
+        self.assertEqual((rows["UCfin"]["rpm"]["tier"], rows["UCfin"]["rpm"]["source"]), ("Alto", "nicho"))
+        self.assertEqual((rows["UCkid"]["rpm"]["tier"], rows["UCia"]["rpm"]["tier"]), ("Bajo", "Alto"))
+        self.assertEqual(rows["UCia"]["rpm"]["source"], "ia")
+        video = rows["UCfin"]["videos"][0]
+        self.assertEqual((video["earn_low"], video["earn_high"]), (400.0, 1000.0))  # 50 mil visitas x 8-20 $/1000
+        ids = lambda f: {r["id"] for r in query.channels(self.con, {"tab": "radar", **f})["rows"]}
+        self.assertEqual(ids({"rpm": "Alto"}), {"UCfin", "UCia"})
+        self.assertEqual(ids({"min_age_days": "30"}), {"UCfin", "UCia"})
+        self.assertEqual(ids({"min_age_days": "30", "max_age_days": "70"}), {"UCia"})
+        self.assertEqual(ids({"min_views": "50001"}), set())
+        self.assertEqual(query.videos(self.con, {"sort": "earn"})["rows"][-1]["channel"]["id"], "UCkid")
+
     def test_ai_off_by_default(self):
         self.assertFalse(ai.enabled(self.con))
 

@@ -171,3 +171,8 @@ dialog h4{margin:16px 0 8px;font-size:13px;text-transform:uppercase;color:var(--
   main{padding:16px 16px 90px} .niche-row{grid-template-columns:1fr 1fr} #bulk{left:16px;right:16px}
 }
 .linkbtn{background:var(--acc);color:#fff;text-decoration:none;border-radius:9px;padding:6px 11px;font-weight:600;font-size:13px}
+.field{display:flex;align-items:center;gap:6px;font-weight:600;white-space:nowrap;font-size:13px}
+.field input.narrow{width:92px} .field input.tiny{width:62px}
+.rpm{display:inline-block;border-radius:6px;padding:1px 7px;font-weight:700;font-size:12px;background:var(--soft)}
+.rpm.alto{background:var(--good-soft);color:var(--good)} .rpm.medio{background:var(--acc-soft);color:var(--acc)}
+.earn{font-weight:700}

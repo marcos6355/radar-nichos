@@ -26,8 +26,12 @@ const PAGES = {
   buscar: ['Buscar', 'Descubre canales nuevos'],
   ajustes: ['Ajustes', 'Reglas, etiquetas e IA'],
 };
-const VIDEO_SORTS = [['score', 'Mayor outlier'], ['views', 'Más visitas'], ['vph', 'Más visitas por hora'], ['gain_24h', 'Más ganadas en 24 h'], ['published', 'Más recientes']];
-const CHANNEL_SORTS = [['best_score', 'Mayor outlier'], ['best_views', 'Más visitas'], ['best_vph', 'Más visitas por hora'], ['gain_24h', 'Más ganadas en 24 h'], ['subscribers', 'Más suscriptores'], ['subs_gain', 'Más subs ganados'], ['age_days', 'Antigüedad'], ['avg_views', 'Media por vídeo'], ['title', 'Nombre']];
+const usd = n => n == null ? '—' : '$' + num(n);
+const rpmText = r => r ? `$${r.low}–${r.high}` : '—';
+const rpmBadge = r => r ? `<span class="rpm ${r.tier.toLowerCase()}" title="Dólares por cada 1.000 visitas. Orientativo, ${r.source === 'nicho' ? 'típico de su nicho' : r.source === 'ia' ? 'estimado por la IA' : 'puesto por ti'}.">${rpmText(r)}</span>` : '';
+const earnText = v => v.earn_low == null ? '—' : `${usd(v.earn_low)}–${usd(v.earn_high)}`;
+const VIDEO_SORTS = [['score', 'Mayor outlier'], ['earn', 'Más ingresos estimados'], ['views', 'Más visitas'], ['vph', 'Más visitas por hora'], ['gain_24h', 'Más ganadas en 24 h'], ['published', 'Más recientes']];
+const CHANNEL_SORTS = [['best_score', 'Mayor outlier'], ['best_earn', 'Más ingresos estimados'], ['rpm_high', 'Mayor RPM estimado'], ['best_views', 'Más visitas'], ['best_vph', 'Más visitas por hora'], ['gain_24h', 'Más ganadas en 24 h'], ['subscribers', 'Más suscriptores'], ['subs_gain', 'Más subs ganados'], ['age_days', 'Antigüedad'], ['avg_views', 'Media por vídeo'], ['title', 'Nombre']];
 const REASONS = { opportunity: 'Oportunidad', spike: 'Pico de crecimiento', giant: 'Canal gigante', old: 'Antiguo sin outliers',
   stale: 'Sin crecimiento', deleted: 'Eliminado', manual: 'Puesto a mano', shorts: 'Solo Shorts' };
 const RULE_LABELS = {
@@ -87,6 +91,7 @@ function videoCard(v) {
         <div><b>${num(c.subscribers)}</b><small>subs</small></div>
         ${v.gain_24h != null ? `<div><b class="good">+${num(v.gain_24h)}</b><small>en 24 h</small></div>` : ''}
       </div>
+      <div class="mute" title="Visitas / 1.000 x RPM estimado. Orientativo.">Ingresos est. <span class="earn">${earnText(v)}</span> · RPM ${rpmBadge(c.rpm)}</div>
       <div>${nicheTag(c.niche)}</div>
       <div class="video-foot">${avatar(c)}<div class="who">
         <button type="button" data-open="${esc(c.id)}">${esc(c.title)}</button>
@@ -180,11 +185,16 @@ function route() {
 function filterParams() {
   const p = new URLSearchParams();
   if (view.niche) p.set('niche', view.niche);
-  for (const el of $('#filters').elements) {
-    if (!el.name) continue;
+  const f = $('#filters').elements;
+  for (const el of f) {
+    if (!el.name || el.name.startsWith('ui_')) continue;
     if (el.type === 'checkbox') { if (el.checked) p.set(el.name, '1'); }
     else if (el.value !== '') p.set(el.name, el.value);
   }
+  // edad del canal: mínimo y máximo, en días o en meses
+  const perUnit = f.ui_age_unit.value === 'm' ? 30.44 : 1;
+  if (f.ui_age_min.value !== '') p.set('min_age_days', Math.round(f.ui_age_min.value * perUnit));
+  if (f.ui_age_max.value !== '') p.set('max_age_days', Math.round(f.ui_age_max.value * perUnit));
   p.set('page', view.pageNum);
   return p;
 }
@@ -271,13 +281,15 @@ function renderChannels() {
       <td class="n">${age(r.age_days)}</td>
       <td class="n">${num(r.subscribers)}${r.subs_gain ? `<small class="good">+${num(r.subs_gain)}</small>` : ''}</td>
       <td class="n">${num(r.avg_views)}</td>
+      <td class="n">${rpmBadge(r.rpm) || '—'}</td>
       <td>${v ? `<div class="mini">${thumb(v)}<span class="dur">${mmss(v.duration)}</span></a><a class="t" href="${yt(v.id)}" target="_blank" rel="noopener">${esc(v.title)}</a></div>` : '<small>sin vídeos de más de 4 min</small>'}</td>
       <td class="n">${v ? num(v.views) : '—'}</td>
+      <td class="n earn">${v ? earnText(v) : '—'}</td>
       <td class="n ${v && v.outlier ? 'good' : ''}">${v ? mult(v.score) : '—'}</td>
       <td class="n ${v && v.vph_recent ? '' : 'mute'}">${v ? num(v.vph) : '—'}</td>
       <td class="n">${r[gainKey] == null ? '—' : '+' + num(r[gainKey])}</td>
       <td><button class="btn small" data-open="${esc(r.id)}">Abrir</button></td></tr>`;
-  }).join('') || `<tr><td colspan="11">${empty('Ningún canal cumple estos filtros.')}</td></tr>`;
+  }).join('') || `<tr><td colspan="13">${empty('Ningún canal cumple estos filtros.')}</td></tr>`;
   $('#count').textContent = `${channelData.total.toLocaleString('es')} canales${view.niche ? ' de ' + view.niche : ''}`;
   const pages = Math.max(1, Math.ceil(channelData.total / channelData.page_size));
   $('#pageInfo').textContent = `Página ${view.pageNum + 1} de ${pages}`;
@@ -310,7 +322,7 @@ function channelDialog(id) {
   const sel = (name, opts, value) => `<select name="${name}"><option value="">(automático)</option>${opts.map(o => `<option ${o === value ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
   const mine = new Set(c.tags.map(t => t.id));
   openDialog(c.title, `
-    <small>${esc(c.handle)} · ${age(c.age_days)} · ${num(c.subscribers)} subs · ${num(c.avg_views)} de media${c.status_reason ? ' · ' + esc(REASONS[c.status_reason] || c.status_reason) : ''}</small>
+    <small>${esc(c.handle)} · ${age(c.age_days)} · ${num(c.subscribers)} subs · ${num(c.avg_views)} de media${c.rpm ? ' · RPM est. ' + rpmText(c.rpm) : ''}${c.status_reason ? ' · ' + esc(REASONS[c.status_reason] || c.status_reason) : ''}</small>
     <div class="dlg-actions">
       <a class="linkbtn" href="${channelUrl(c.id)}" target="_blank" rel="noopener">Abrir en YouTube</a>
       <button class="btn small" data-similar="${esc(c.id)}">Buscar similares</button>
