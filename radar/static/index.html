@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Radar de nichos</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>Radar de nichos <small>vídeos de más de 4 min</small></h1>
+  <div class="right">
+    <span id="quota" title="Unidades de la API de YouTube gastadas hoy por esta herramienta (se reinicia a las 09:00)"></span>
+    <label class="switch" title="Activa Gemini para keywords, nichos y etiquetas"><input type="checkbox" id="aiToggle"> Modo IA</label>
+    <button id="refreshBtn" class="primary">Actualizar radar</button>
+  </div>
+</header>
+
+<div id="job" hidden><div><b id="jobLabel"></b> <span id="jobStep"></span> <button id="jobCancel">Detener</button></div><pre id="jobLog"></pre></div>
+
+<main>
+<section class="panels">
+  <details>
+    <summary>Buscar canales</summary>
+    <div class="cols">
+      <div>
+        <h3>Modo Manual</h3>
+        <textarea id="keywords" rows="7" placeholder="Una keyword por línea"></textarea>
+        <button id="searchBtn" class="primary">Buscar con estas keywords</button>
+        <small>Usa yt-dlp (sin cuota) y verifica con la API en lotes de 50.</small>
+      </div>
+      <div id="aiSearch">
+        <h3>Modo IA</h3>
+        <input id="topic" placeholder="Tema general (ej. historia antigua)">
+        <select id="lang"><option value="es">Español</option><option value="en">Inglés</option></select>
+        <button id="genBtn">Generar 20 búsquedas</button>
+        <small>Aparecen en la caja de la izquierda para que las edites antes de lanzarlas.</small>
+      </div>
+    </div>
+  </details>
+  <details>
+    <summary>Reglas automáticas</summary>
+    <div id="rulesForm" class="grid"></div>
+    <button id="rulesSave" class="primary">Guardar y aplicar</button>
+    <button id="rulesReset">Valores por defecto</button>
+    <button id="oldBtn"></button>
+  </details>
+  <details>
+    <summary>Mis etiquetas</summary>
+    <input id="tagName" placeholder="Nueva etiqueta (ej. Replicable)">
+    <button id="tagAdd">Crear</button>
+    <div id="tagList" class="chips"></div>
+  </details>
+</section>
+
+<nav id="tabs">
+  <button data-tab="tracking">En seguimiento (Auto) <span></span></button>
+  <button data-tab="radar">Radar <span></span></button>
+  <button data-tab="discarded">Archivados <span></span></button>
+</nav>
+
+<form id="filters" class="grid">
+  <label>Nicho<select name="niche"></select></label>
+  <label>Subnicho<select name="subniche"></select></label>
+  <label>Duración mínima (min)<input name="min_minutes" type="number" min="4" placeholder="4">
+    <span class="quick"><button type="button" data-set="min_minutes=">&gt;4</button><button type="button" data-set="min_minutes=8">&gt;8</button><button type="button" data-set="min_minutes=15">&gt;15</button></span></label>
+  <label>Duración máxima (min)<input name="max_minutes" type="number" min="5"></label>
+  <label>Antigüedad del canal<select name="max_age_days"><option value="">Cualquiera</option><option value="91">&lt; 3 meses</option><option value="183">&lt; 6 meses</option><option value="365">&lt; 12 meses</option></select></label>
+  <label>Visitas mínimas<input name="min_views" type="number" min="0"></label>
+  <label>Outlier Score mínimo<input name="min_score" type="number" min="0" step="0.5" placeholder="3"></label>
+  <label class="check"><input type="checkbox" name="outliers"> Solo outliers</label>
+  <label>VPH mínimo<input name="min_vph" type="number" min="0"></label>
+  <label>Ventana de crecimiento<select name="gain_window"><option value="24h">24 h</option><option value="48h">48 h</option><option value="7d">7 días</option></select></label>
+  <label>Visitas ganadas (mín.)<input name="min_gain" type="number" min="0"></label>
+  <label>Suscriptores ganados (mín.)<input name="min_subs_gain" type="number" min="0"></label>
+  <label>Mis etiquetas<select name="tag"></select></label>
+  <label>Estilo<select name="style"></select></label>
+  <label>RPM estimado<select name="rpm"><option value="">Cualquiera</option><option>Bajo</option><option>Medio</option><option>Alto</option></select></label>
+  <label>Idioma<select name="language"></select></label>
+  <label>Palabras en el título<input name="q"></label>
+  <label class="check"><input type="checkbox" name="faceless"> Solo faceless</label>
+  <div class="quick wide">
+    <button type="button" data-set="week_views=500000">500K+ en 7 días</button>
+    <button type="button" data-set="week_views=100000">Subiendo (100K+ en 7 días)</button>
+    <button type="button" id="clearFilters">Quitar filtros</button>
+    <input type="hidden" name="week_views">
+  </div>
+</form>
+
+<div id="bulk">
+  <span id="count"></span>
+  <span class="sel">
+    <b id="selCount">0 seleccionados</b>
+    <button data-status="tracking">Fijar en seguimiento</button>
+    <button data-status="radar">Fijar en radar</button>
+    <button data-status="discarded">Descartar</button>
+    <button data-status="auto">Volver a automático</button>
+    <select id="bulkTag"></select>
+    <button id="bulkTagAdd">Etiquetar</button>
+    <button id="bulkTagRemove">Quitar etiqueta</button>
+  </span>
+  <span class="aibtns">
+    <button id="classifyBtn">Clasificar pendientes con IA</button>
+    <button id="reclassifyBtn">Re-etiquetar todos</button>
+  </span>
+</div>
+
+<div class="scroll">
+<table>
+  <thead><tr>
+    <th><input type="checkbox" id="selAll"></th>
+    <th data-sort="title">Canal</th>
+    <th data-sort="niche">Nicho</th>
+    <th data-sort="age_days">Edad</th>
+    <th data-sort="subscribers">Subs</th>
+    <th data-sort="subs_gain">+Subs</th>
+    <th data-sort="avg_views">Media/vídeo</th>
+    <th>Mejor vídeo</th>
+    <th data-sort="best_duration">Duración</th>
+    <th data-sort="best_views">Visitas</th>
+    <th data-sort="best_score" title="El mayor de: visitas/suscriptores y visitas/media del canal. En verde: outlier">Outlier</th>
+    <th data-sort="best_vph" title="Visitas por hora. En gris: media desde que se publicó (aún sin dos mediciones)">VPH</th>
+    <th data-sort="gain_24h">+24h</th>
+    <th data-sort="gain_48h">+48h</th>
+    <th data-sort="gain_7d">+7d</th>
+    <th>Acciones</th>
+  </tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+</div>
+<div id="pager"><button id="prev">‹ Anterior</button> <span id="pageInfo"></span> <button id="next">Siguiente ›</button></div>
+</main>
+
+<dialog id="dialog"><h3 id="dlgTitle"></h3><div id="dlgBody"></div><menu id="dlgMenu"></menu></dialog>
+<div id="toast" hidden></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

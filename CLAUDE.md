@@ -3,7 +3,16 @@
 Busca canales faceless **nuevos** (creados hace menos de 30 días) con la YouTube Data API v3 y los agrupa por nicho.
 Se movió aquí desde `Desktop\analizadordecanales` (01-12-2026). Más detalle en `README.md`.
 
-## Estado: PAUSADA
+## Radar de nichos (desde 01-12-2026): la herramienta principal
+- Paquete `radar/` (Flask + SQLite `data/radar.db`), se abre con `iniciar.bat`. Solo vídeos de más de 240 s.
+- Pruebas sin red: `python -m unittest discover -s tests -t .` (Python 3.12).
+- Para probar la web sin tocar datos reales: `RADAR_DB=<temporal> RADAR_NO_AUTO=1 RADAR_PORT=8799`. Abrir el panel real
+  puede lanzar un re-escaneo automático (gasta cuota y tarda).
+- Decisión del usuario: outlier = mínimo 10.000 visitas y 3x la media del canal o 3x sus suscriptores.
+- Reutiliza `api_get`, la clave y `data/quota.json` de `niche_finder.py`. Esquema: solo añadir a `MIGRATIONS`.
+- Lo de abajo describe `niche_finder.py`, la herramienta anterior, que se conserva.
+
+## Estado: tarea diaria PAUSADA
 El 01-12-2026 el usuario pidió que dejara de buscar. La tarea de Windows **"Analizador de canales"** (10:00, lanza
 `run_daily.bat`) está **desactivada**. No ejecutes búsquedas ni la reactives sin que el usuario lo pida.
 Para reactivarla: `Enable-ScheduledTask -TaskName "Analizador de canales"`.
