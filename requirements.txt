@@ -1,0 +1,6 @@
+yt-dlp>=2026.10.26
+google-genai>=1.0
+flask>=3.0
+opencv-python<5
+numpy
+tzdata

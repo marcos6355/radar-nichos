@@ -1,0 +1,10 @@
+.env
+.cache/
+data/
+backups/
+reports/
+logs/
+run_log.txt
+__pycache__/
+*.mp4
+die-before-floor-5/

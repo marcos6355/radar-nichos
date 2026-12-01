@@ -1,0 +1,69 @@
+# One search per line. Each search costs 100 YouTube API quota units (free limit: 10,000/day).
+# The tool rotates through these lines (and through countries) a few dozen per day, so a long list is fine.
+# Lines starting with # are ignored. Add new niches at the END so the rotation keeps its place.
+reddit stories
+ai story
+ai animation
+satisfying
+facts you didn't know
+scary stories
+horror story animation
+motivation quotes
+stoicism
+history facts
+space facts
+animal facts
+psychology facts
+money facts
+what if
+movie recap
+true crime story
+bible stories
+minecraft parkour story
+car edit
+football edit
+anime edit
+luxury lifestyle
+cartoon story
+3d animation story
+kids song
+asmr cooking
+life hacks
+science experiment
+geography map
+ai voice story
+mystery solved
+survival story
+plane crash explained
+ai baby
+funny baby
+baby animals
+animal rescue
+cat story
+dog rescue
+minecraft
+roblox
+2d animation
+kids cartoon
+cooking shorts
+drawing story
+viral clips
+funny fails
+ghibli style
+cozy farming
+country comparison
+population comparison
+motivation edit
+sigma edit
+gym motivation
+ai cat
+ai dog
+transformation
+restoration
+cleaning satisfying
+mini cooking
+lego animation
+skibidi
+brainrot
+pov story
+storytime animation

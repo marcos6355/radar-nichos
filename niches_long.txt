@@ -1,0 +1,63 @@
+# Faceless LONG-video niches. One search per line; each line is searched twice (4-20 min and 20+ min videos).
+# Each search costs 100 YouTube API quota units. The tool rotates through them (and through countries) every day.
+# Lines starting with # are ignored. Add new niches at the END so the rotation keeps its place.
+history documentary
+ancient history
+ww2 documentary
+mythology explained
+true crime documentary
+unsolved mysteries
+mystery explained
+scary stories narration
+horror stories animated
+reddit stories compilation
+sleep stories
+bedtime stories for kids
+ai story
+animated story
+kids cartoon full episode
+nursery rhymes compilation
+space documentary
+science explained
+geography explained
+country comparison
+economy explained
+finance explained
+business documentary
+tech explained
+top 10
+conspiracy theories
+bible stories animated
+biography documentary
+movie recap
+anime recap
+manga recap
+tv series recap
+gaming lore
+minecraft
+roblox
+gameplay no commentary
+lofi music
+relaxing music
+rain sounds sleep
+sleep music
+meditation music
+asmr no talking
+satisfying compilation
+animal documentary
+nature documentary
+survival story
+plane crash investigation
+disaster documentary
+psychology explained
+stoicism
+motivational speech
+self improvement
+ai news
+cooking compilation
+car documentary
+travel documentary
+what if
+ai animation
+cartoon compilation
+funny animals compilation
