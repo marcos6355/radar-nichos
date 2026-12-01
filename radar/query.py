@@ -1,4 +1,7 @@
-"""Filtrado y ordenación de la tabla del dashboard (una fila por canal con sus vídeos que pasan el filtro)."""
+"""Consultas del panel: canales, vídeos outlier y ranking de nichos."""
+import math
+import statistics
+from collections import Counter
 from datetime import timedelta
 
 from . import config, db, metrics
@@ -23,10 +26,11 @@ def _group(rows, key):
     return out
 
 
-def channels(con, f, page_size=50):
+def _build(con, f, statuses):
+    """Una fila por canal que pasa los filtros, con TODOS sus vídeos que los cumplen."""
     r = db.rules(con)
-    tab = f.get("tab") if f.get("tab") in ("tracking", "radar", "discarded") else "tracking"
-    where, args = ["status=?"], [tab]
+    marks = ",".join("?" * len(statuses))
+    where, args = [f"status IN ({marks})"], list(statuses)
     for key, col in (("niche", "niche"), ("subniche", "subniche"), ("style", "content_style"),
                      ("rpm", "estimated_rpm_tier")):
         if f.get(key):
@@ -39,12 +43,12 @@ def channels(con, f, page_size=50):
         args.append(to_int(f["tag"]))
     chans = con.execute(f"SELECT * FROM channels WHERE {' AND '.join(where)}", args).fetchall()
 
-    sub = "SELECT id FROM channels WHERE status=?"
-    videos = _group(con.execute(f"SELECT * FROM videos WHERE channel_id IN ({sub})", (tab,)).fetchall(), "channel_id")
+    sub = f"SELECT id FROM channels WHERE status IN ({marks})"
+    videos = _group(con.execute(f"SELECT * FROM videos WHERE channel_id IN ({sub})", statuses).fetchall(), "channel_id")
     vsnaps = _group(con.execute(f"SELECT s.* FROM video_snapshots s JOIN videos v ON v.id=s.video_id WHERE "
-                                f"v.channel_id IN ({sub}) ORDER BY s.taken_at", (tab,)).fetchall(), "video_id")
+                                f"v.channel_id IN ({sub}) ORDER BY s.taken_at", statuses).fetchall(), "video_id")
     csnaps = _group(con.execute(f"SELECT * FROM channel_snapshots WHERE channel_id IN ({sub}) ORDER BY taken_at",
-                                (tab,)).fetchall(), "channel_id")
+                                statuses).fetchall(), "channel_id")
     tags = _group(con.execute("SELECT ct.channel_id, t.id, t.name FROM channel_tags ct JOIN custom_tags t "
                               "ON t.id=ct.tag_id ORDER BY t.name").fetchall(), "channel_id")
 
@@ -60,8 +64,10 @@ def channels(con, f, page_size=50):
     words = (f.get("q") or "").lower().split()
     language = (f.get("language") or "").lower()
     only_outliers = f.get("outliers") == "1"
+    published_days = _num(f, "published_days")
+    published_since = iso(now() - timedelta(days=published_days)) if published_days else None
     # con algún filtro de vídeo activo, un canal sin vídeos que lo cumplan no se muestra
-    video_filter = (any(x is not None for x in (min_views, min_score, min_vph, min_gain, max_dur))
+    video_filter = (any(x is not None for x in (min_views, min_score, min_vph, min_gain, max_dur, published_since))
                     or bool(words) or bool(language) or only_outliers or min_dur > config.MIN_SECONDS)
     at = now()
 
@@ -85,6 +91,8 @@ def channels(con, f, page_size=50):
             if d <= min_dur or (max_dur and d > max_dur * 60):
                 continue
             if min_views is not None and views < min_views:
+                continue
+            if published_since and (v["published_at"] or "") < published_since:
                 continue
             by_subs, by_avg, score, is_outlier = metrics.outlier(views, c["subscribers"], avg, r)
             if only_outliers and not is_outlier:
@@ -118,7 +126,7 @@ def channels(con, f, page_size=50):
             return sum(vals) if vals else None
 
         rows.append({
-            "id": c["id"], "title": c["title"], "handle": c["handle"],
+            "id": c["id"], "title": c["title"], "handle": c["handle"], "avatar": c["thumbnail"],
             "niche": c["niche"] or "", "subniche": c["subniche"] or "", "is_faceless": c["is_faceless"],
             "content_style": c["content_style"], "estimated_rpm_tier": c["estimated_rpm_tier"],
             "locked_fields": c["locked_fields"], "status": c["status"], "status_reason": c["status_reason"],
@@ -126,19 +134,128 @@ def channels(con, f, page_size=50):
             "age_months": None if age is None else round(age / 30.44, 1), "subscribers": c["subscribers"],
             "avg_views": avg, "subs_gain": subs_gain,
             "tags": [{"id": t["id"], "name": t["name"]} for t in tags.get(c["id"], [])],
-            "videos": passing[:12], "video_total": len(passing[:12]),
+            "videos": passing,
             "best_views": best and best["views"], "best_score": best and best["score"],
             "best_duration": best and best["duration"], "best_vph": best and best["vph"],
             "gain_24h": total("gain_24h"), "gain_48h": total("gain_48h"), "gain_7d": total("gain_7d"),
         })
 
-    sort = f.get("sort") if f.get("sort") in SORTS else "best_score"
-    have = [x for x in rows if x[sort] not in (None, "")]
-    have.sort(key=lambda x: x[sort].lower() if isinstance(x[sort], str) else x[sort], reverse=f.get("dir") != "asc")
-    rows = have + [x for x in rows if x[sort] in (None, "")]  # sin dato, siempre al final
+    return rows
+
+
+def _sorted(rows, key, ascending=False):
+    have = [x for x in rows if x[key] not in (None, "")]
+    have.sort(key=lambda x: x[key].lower() if isinstance(x[key], str) else x[key], reverse=not ascending)
+    return have + [x for x in rows if x[key] in (None, "")]  # sin dato, siempre al final
+
+
+def _page(rows, f, size):
     page = max(0, to_int(f.get("page")) or 0)
-    return {"total": len(rows), "page": page, "page_size": page_size,
-            "rows": rows[page * page_size:(page + 1) * page_size]}
+    return {"total": len(rows), "page": page, "page_size": size, "rows": rows[page * size:(page + 1) * size]}
+
+
+def channels(con, f, page_size=50):
+    tab = f.get("tab") if f.get("tab") in ("tracking", "radar", "discarded") else "tracking"
+    rows = _build(con, f, [tab])
+    for row in rows:
+        row["videos"] = row["videos"][:12]
+        row["video_total"] = len(row["videos"])
+    sort = f.get("sort") if f.get("sort") in SORTS else "best_score"
+    return _page(_sorted(rows, sort, f.get("dir") == "asc"), f, page_size)
+
+
+VIDEO_SORTS = {"score", "views", "vph", "published", "gain_24h"}
+
+
+def videos(con, f, page_size=24):
+    """Vídeos de canales activos (en seguimiento y radar), cada uno con los datos de su canal."""
+    out = []
+    for row in _build(con, f, ["tracking", "radar"]):
+        channel = {k: v for k, v in row.items() if k != "videos"}
+        out.extend({**v, "channel": channel} for v in row["videos"])
+    sort = f.get("sort") if f.get("sort") in VIDEO_SORTS else "score"
+    return _page(_sorted(out, sort), f, page_size)
+
+
+MIN_NICHE_CHANNELS = 5
+
+
+def _percentile(values, x):
+    return (sum(v < x for v in values) + 0.5 * sum(v == x for v in values)) / len(values)
+
+
+def niche_ranking(con):
+    """Ranking de nichos por oportunidad para un canal nuevo (0-100, comparando los nichos entre sí):
+    50 % qué parte de los canales nuevos consigue un outlier, 30 % visitas medianas por vídeo y
+    20 % velocidad (VPH) de lo publicado en los últimos 30 días. Cuentan también los archivados
+    (salvo Shorts y eliminados): los que no despegaron son parte del dato."""
+    r = db.rules(con)
+    at = now()
+    month = iso(at - timedelta(days=30))
+    vids = _group(con.execute("SELECT * FROM videos").fetchall(), "channel_id")
+    groups = {}
+    for c in con.execute("SELECT * FROM channels WHERE status_reason NOT IN ('shorts','deleted')"):
+        if c["niche"] and c["niche"] != "Sin clasificar" and c["id"] in vids:
+            groups.setdefault(c["niche"], []).append(c)
+
+    out = []
+    for name, chans in groups.items():
+        young = hits = 0
+        views, speeds, top = [], [], []
+        for c in chans:
+            avg = metrics.channel_average(c["total_views"], c["video_count"])
+            has_outlier = False
+            for v in vids[c["id"]]:
+                n = v["views"] or 0
+                _, _, score, is_outlier = metrics.outlier(n, c["subscribers"], avg, r)
+                has_outlier = has_outlier or is_outlier
+                views.append(n)
+                if (v["published_at"] or "") >= month:
+                    speeds.append(metrics.lifetime_vph(n, v["published_at"], at))
+                if is_outlier:
+                    top.append((n, v["id"], v["title"], v["thumbnail"]))
+            age = metrics.age_days(c["created_at"], at)
+            if age is not None and age <= r["track_max_age_days"]:
+                young += 1
+                hits += has_outlier
+        rpm = Counter(c["estimated_rpm_tier"] for c in chans if c["estimated_rpm_tier"])
+        known = [c["is_faceless"] for c in chans if c["is_faceless"]]
+        top.sort(reverse=True)
+        out.append({
+            "niche": name, "channels": len(chans), "new_channels": young, "hits": hits,
+            "median_views": statistics.median(views), "median_vph": statistics.median(speeds) if speeds else 0,
+            "outlier_videos": len(top), "rpm": rpm.most_common(1)[0][0] if rpm else None,
+            "faceless_pct": round(100 * known.count("Sí") / len(known)) if known else None,
+            "subniches": [s for s, _ in Counter(c["subniche"] for c in chans if c["subniche"]).most_common(5)],
+            "top": [{"id": i, "title": t, "views": n, "thumbnail": th} for n, i, t, th in top[:3]],
+            "ranked": len(chans) >= MIN_NICHE_CHANNELS and young > 0, "score": None, "success_pct": None,
+        })
+
+    ranked = [n for n in out if n["ranked"]]
+    if ranked:
+        average = sum(n["hits"] for n in ranked) / sum(n["new_channels"] for n in ranked)
+        for n in out:
+            # con pocos canales el porcentaje se acerca a la media, para que no gane un nicho por suerte
+            n["_success"] = (n["hits"] + 8 * average) / (n["new_channels"] + 8)
+            n["success_pct"] = round(100 * n["hits"] / n["new_channels"]) if n["new_channels"] else None
+        for key, source in (("_s", "_success"), ("_v", "median_views"), ("_h", "median_vph")):
+            values = [n[source] for n in ranked]
+            for n in ranked:
+                n[key] = _percentile(values, n[source])
+        for n in ranked:
+            n["score"] = math.floor(100 * (0.5 * n["_s"] + 0.3 * n["_v"] + 0.2 * n["_h"]) + 0.5)
+        for n in out:
+            for key in ("_success", "_s", "_v", "_h"):
+                n.pop(key, None)
+    out.sort(key=lambda n: (n["ranked"], n["score"] or 0, n["channels"]), reverse=True)
+    return {"niches": out, "min_channels": MIN_NICHE_CHANNELS}
+
+
+def overview(con):
+    week = videos(con, {"outliers": "1", "published_days": "7"}, page_size=8)
+    fast = videos(con, {"sort": "vph", "published_days": "14"}, page_size=8)
+    return {"week_outliers": week["total"], "top_outliers": week["rows"], "rising": fast["rows"],
+            "niches": [n for n in niche_ranking(con)["niches"] if n["ranked"]][:6]}
 
 
 def facets(con):

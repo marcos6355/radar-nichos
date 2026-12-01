@@ -58,6 +58,21 @@ def create_app():
         with db.session() as con:
             return jsonify(query.channels(con, request.args))
 
+    @app.get("/api/videos")
+    def video_list():
+        with db.session() as con:
+            return jsonify(query.videos(con, request.args))
+
+    @app.get("/api/niches")
+    def niche_list():
+        with db.session() as con:
+            return jsonify(query.niche_ranking(con))
+
+    @app.get("/api/overview")
+    def overview():
+        with db.session() as con:
+            return jsonify(query.overview(con))
+
     @app.post("/api/search")
     def search():
         keywords = strings(body().get("keywords"))

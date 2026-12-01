@@ -4,6 +4,16 @@ Buscador y rastreador de canales outlier: web local sobre SQLite.
 
 **Arrancar:** doble clic en `iniciar.bat` (instala lo que falte y abre http://127.0.0.1:8765). Cerrar la ventana lo para.
 
+## El panel
+- **Inicio:** nichos con más oportunidad, mejores outliers de la semana y lo que más rápido sube.
+- **Nichos:** ranking de 0 a 100 (50 % canales nuevos que consiguen un outlier, 30 % visitas medianas, 20 % visitas por
+  hora de lo publicado en el último mes; solo nichos con 5 canales o más).
+- **Vídeos outlier** y **Canales:** con selector de nicho arriba y "Más filtros".
+- **Buscar** (manual o con IA) y **Ajustes** (reglas, etiquetas, IA, descartados antiguos).
+
+El acceso directo "Radar de nichos" del escritorio lo abre en Google Chrome. Si abres la dirección desde un enlace,
+Windows usa tu navegador predeterminado.
+
 ## Qué hace
 - **Descubrir (sin cuota):** `yt-dlp` en modo plano busca tus keywords (`ytsearch50:`) y revisa la pestaña `/videos` de
   los canales en seguimiento. Nunca descarga vídeo ni audio. Pausas de 1,5-3 s y caché de 24 h.

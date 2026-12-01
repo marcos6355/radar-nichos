@@ -4,134 +4,196 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Radar de nichos</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<header>
-  <h1>Radar de nichos <small>vídeos de más de 4 min</small></h1>
-  <div class="right">
-    <span id="quota" title="Unidades de la API de YouTube gastadas hoy por esta herramienta (se reinicia a las 09:00)"></span>
-    <label class="switch" title="Activa Gemini para keywords, nichos y etiquetas"><input type="checkbox" id="aiToggle"> Modo IA</label>
-    <button id="refreshBtn" class="primary">Actualizar radar</button>
+<aside>
+  <div class="brand"><span class="logo">◎</span> Radar de nichos</div>
+  <nav id="nav">
+    <a href="#inicio"><i>⌂</i>Inicio</a>
+    <a href="#nichos"><i>◆</i>Nichos</a>
+    <a href="#videos"><i>▶</i>Vídeos outlier</a>
+    <a href="#canales"><i>◉</i>Canales</a>
+    <a href="#buscar"><i>⌕</i>Buscar</a>
+    <a href="#ajustes"><i>⚙</i>Ajustes</a>
+  </nav>
+  <div class="side-foot">
+    <div class="quota" title="Unidades de la API de YouTube gastadas hoy (se reinicia a las 09:00)">
+      <div><span>Cuota de hoy</span><b id="quotaText">—</b></div>
+      <div class="bar"><span id="quotaBar"></span></div>
+    </div>
+    <label class="switch" title="Gemini para clasificar nichos y proponer búsquedas">
+      <span>Modo IA</span><input type="checkbox" id="aiToggle"><em></em>
+    </label>
+    <button id="refreshBtn" class="btn primary">↻ Actualizar radar</button>
+    <small id="lastRefresh"></small>
   </div>
-</header>
-
-<div id="job" hidden><div><b id="jobLabel"></b> <span id="jobStep"></span> <button id="jobCancel">Detener</button></div><pre id="jobLog"></pre></div>
+</aside>
 
 <main>
-<section class="panels">
-  <details>
-    <summary>Buscar canales</summary>
-    <div class="cols">
-      <div>
-        <h3>Modo Manual</h3>
-        <textarea id="keywords" rows="7" placeholder="Una keyword por línea"></textarea>
-        <button id="searchBtn" class="primary">Buscar con estas keywords</button>
-        <small>Usa yt-dlp (sin cuota) y verifica con la API en lotes de 50.</small>
+  <div id="job" hidden>
+    <div class="job-line">
+      <span class="spinner"></span><b id="jobLabel"></b><span id="jobStep"></span>
+      <div class="bar"><span id="jobBar"></span></div>
+      <button class="btn small" id="jobMore">Detalles</button>
+      <button class="btn small" id="jobCancel">Detener</button>
+    </div>
+    <pre id="jobLog" hidden></pre>
+  </div>
+
+  <header>
+    <div><h1 id="title"></h1><p id="subtitle"></p></div>
+    <label class="niche-pick" id="nichePick">Nicho <select id="niche"></select></label>
+  </header>
+
+  <section id="page-inicio" class="page">
+    <div class="stats" id="stats"></div>
+    <div class="section-head"><h2>Nichos con más oportunidad</h2><a href="#nichos">Ver ranking completo →</a></div>
+    <div class="niche-cards" id="homeNiches"></div>
+    <div class="section-head"><h2>Mejores outliers de los últimos 7 días</h2><a href="#videos">Ver todos →</a></div>
+    <div class="video-grid" id="homeOutliers"></div>
+    <div class="section-head"><h2>Subiendo más rápido ahora</h2><small>visitas por hora, publicados en 14 días</small></div>
+    <div class="video-grid" id="homeRising"></div>
+  </section>
+
+  <section id="page-nichos" class="page">
+    <details class="help"><summary>¿Cómo se calcula la puntuación?</summary>
+      <p>De 0 a 100, comparando tus nichos entre sí. <b>50 %</b>: qué parte de los canales nuevos consigue un outlier.
+      <b>30 %</b>: visitas medianas por vídeo. <b>20 %</b>: visitas por hora de lo publicado en el último mes.
+      Solo entran nichos con 5 canales o más. Compara únicamente lo que el radar ha encontrado: un nicho que nunca
+      has buscado no aparece.</p></details>
+    <div id="nicheList"></div>
+  </section>
+
+  <section id="page-listing" class="page">
+    <div class="tabs" id="tabs">
+      <button data-tab="tracking">En seguimiento <span></span></button>
+      <button data-tab="radar">Radar <span></span></button>
+      <button data-tab="discarded">Archivados <span></span></button>
+    </div>
+
+    <form id="filters">
+      <div class="filter-row">
+        <input name="q" type="search" placeholder="Buscar en los títulos…">
+        <div class="chips" id="durationChips">
+          <button type="button" data-min="">&gt; 4 min</button><button type="button" data-min="8">&gt; 8 min</button><button type="button" data-min="15">&gt; 15 min</button>
+        </div>
+        <select name="max_age_days" title="Antigüedad del canal"><option value="">Canal: cualquier edad</option><option value="91">Canal &lt; 3 meses</option><option value="183">Canal &lt; 6 meses</option><option value="365">Canal &lt; 12 meses</option></select>
+        <select name="published_days" title="Fecha del vídeo"><option value="">Vídeo: cualquier fecha</option><option value="2">Últimas 48 h</option><option value="7">Últimos 7 días</option><option value="30">Últimos 30 días</option></select>
+        <label class="toggle"><input type="checkbox" name="outliers"> Solo outliers</label>
+        <select id="sort" title="Ordenar por"></select>
+        <button type="button" class="btn small" id="moreBtn">Más filtros</button>
+        <button type="button" class="btn small ghost" id="clearBtn">Limpiar</button>
       </div>
-      <div id="aiSearch">
-        <h3>Modo IA</h3>
-        <input id="topic" placeholder="Tema general (ej. historia antigua)">
+      <div class="more" id="more" hidden>
+        <label>Subnicho<select name="subniche"></select></label>
+        <label>Duración mínima (min)<input name="min_minutes" type="number" min="4" placeholder="4"></label>
+        <label>Duración máxima (min)<input name="max_minutes" type="number" min="5"></label>
+        <label>Visitas mínimas<input name="min_views" type="number" min="0"></label>
+        <label>Outlier Score mínimo<input name="min_score" type="number" min="0" step="0.5" placeholder="3"></label>
+        <label>VPH mínimo<input name="min_vph" type="number" min="0"></label>
+        <label>Ventana de crecimiento<select name="gain_window"><option value="24h">24 h</option><option value="48h">48 h</option><option value="7d">7 días</option></select></label>
+        <label>Visitas ganadas (mín.)<input name="min_gain" type="number" min="0"></label>
+        <label>Suscriptores ganados (mín.)<input name="min_subs_gain" type="number" min="0"></label>
+        <label>Visitas de la semana<select name="week_views"><option value="">Cualquiera</option><option value="100000">Subiendo (100K+ en 7 días)</option><option value="500000">500K+ en 7 días</option></select></label>
+        <label>Mis etiquetas<select name="tag"></select></label>
+        <label>Estilo<select name="style"></select></label>
+        <label>RPM estimado<select name="rpm"><option value="">Cualquiera</option><option>Bajo</option><option>Medio</option><option>Alto</option></select></label>
+        <label>Idioma<select name="language"></select></label>
+        <label class="toggle"><input type="checkbox" name="faceless"> Solo faceless</label>
+      </div>
+    </form>
+
+    <div class="result-line"><span id="count"></span></div>
+
+    <div id="videoView">
+      <div class="video-grid" id="videoGrid"></div>
+      <div class="center"><button class="btn" id="loadMore">Cargar más</button></div>
+    </div>
+
+    <div id="channelView">
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th class="check"><input type="checkbox" id="selAll"></th>
+            <th data-sort="title">Canal</th>
+            <th data-sort="age_days">Edad</th>
+            <th data-sort="subscribers">Subs</th>
+            <th data-sort="avg_views">Media/vídeo</th>
+            <th>Mejor vídeo</th>
+            <th data-sort="best_views">Visitas</th>
+            <th data-sort="best_score">Outlier</th>
+            <th data-sort="best_vph" title="Visitas por hora. En gris: media desde la publicación">VPH</th>
+            <th data-sort="gain_24h" id="gainHead">+24 h</th>
+            <th></th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="center pager"><button class="btn small" id="prev">‹ Anterior</button><span id="pageInfo"></span><button class="btn small" id="next">Siguiente ›</button></div>
+    </div>
+
+    <div id="bulk" hidden>
+      <b id="selCount"></b>
+      <button class="btn small" data-status="tracking">Fijar en seguimiento</button>
+      <button class="btn small" data-status="radar">Fijar en radar</button>
+      <button class="btn small" data-status="discarded">Descartar</button>
+      <button class="btn small" data-status="auto">Automático</button>
+      <select id="bulkTag"></select>
+      <button class="btn small" id="bulkTagAdd">Etiquetar</button>
+      <button class="btn small" id="bulkTagRemove">Quitar</button>
+      <button class="btn small ghost" id="bulkClear">✕</button>
+    </div>
+  </section>
+
+  <section id="page-buscar" class="page">
+    <div class="two">
+      <div class="card">
+        <h2>1 · Escribe qué buscar</h2>
+        <p>Una búsqueda por línea. No gasta cuota al buscar; solo al verificar lo que encuentra.</p>
+        <textarea id="keywords" rows="12" placeholder="historia antigua documental&#10;misterios sin resolver&#10;plane crash investigation"></textarea>
+        <button id="searchBtn" class="btn primary">Buscar canales</button>
+      </div>
+      <div class="card" id="aiSearch">
+        <h2>¿Sin ideas? Que la IA proponga</h2>
+        <p>Escribe un tema y genera 20 búsquedas. Aparecen a la izquierda para que las revises antes de lanzarlas.</p>
+        <input id="topic" placeholder="Tema general (ej. finanzas personales)">
         <select id="lang"><option value="es">Español</option><option value="en">Inglés</option></select>
-        <button id="genBtn">Generar 20 búsquedas</button>
-        <small>Aparecen en la caja de la izquierda para que las edites antes de lanzarlas.</small>
+        <button id="genBtn" class="btn">Generar 20 búsquedas</button>
+        <small id="aiHint">Activa el Modo IA (abajo a la izquierda) para usarlo.</small>
       </div>
     </div>
-  </details>
-  <details>
-    <summary>Reglas automáticas</summary>
-    <div id="rulesForm" class="grid"></div>
-    <button id="rulesSave" class="primary">Guardar y aplicar</button>
-    <button id="rulesReset">Valores por defecto</button>
-    <button id="oldBtn"></button>
-  </details>
-  <details>
-    <summary>Mis etiquetas</summary>
-    <input id="tagName" placeholder="Nueva etiqueta (ej. Replicable)">
-    <button id="tagAdd">Crear</button>
-    <div id="tagList" class="chips"></div>
-  </details>
-</section>
+  </section>
 
-<nav id="tabs">
-  <button data-tab="tracking">En seguimiento (Auto) <span></span></button>
-  <button data-tab="radar">Radar <span></span></button>
-  <button data-tab="discarded">Archivados <span></span></button>
-</nav>
-
-<form id="filters" class="grid">
-  <label>Nicho<select name="niche"></select></label>
-  <label>Subnicho<select name="subniche"></select></label>
-  <label>Duración mínima (min)<input name="min_minutes" type="number" min="4" placeholder="4">
-    <span class="quick"><button type="button" data-set="min_minutes=">&gt;4</button><button type="button" data-set="min_minutes=8">&gt;8</button><button type="button" data-set="min_minutes=15">&gt;15</button></span></label>
-  <label>Duración máxima (min)<input name="max_minutes" type="number" min="5"></label>
-  <label>Antigüedad del canal<select name="max_age_days"><option value="">Cualquiera</option><option value="91">&lt; 3 meses</option><option value="183">&lt; 6 meses</option><option value="365">&lt; 12 meses</option></select></label>
-  <label>Visitas mínimas<input name="min_views" type="number" min="0"></label>
-  <label>Outlier Score mínimo<input name="min_score" type="number" min="0" step="0.5" placeholder="3"></label>
-  <label class="check"><input type="checkbox" name="outliers"> Solo outliers</label>
-  <label>VPH mínimo<input name="min_vph" type="number" min="0"></label>
-  <label>Ventana de crecimiento<select name="gain_window"><option value="24h">24 h</option><option value="48h">48 h</option><option value="7d">7 días</option></select></label>
-  <label>Visitas ganadas (mín.)<input name="min_gain" type="number" min="0"></label>
-  <label>Suscriptores ganados (mín.)<input name="min_subs_gain" type="number" min="0"></label>
-  <label>Mis etiquetas<select name="tag"></select></label>
-  <label>Estilo<select name="style"></select></label>
-  <label>RPM estimado<select name="rpm"><option value="">Cualquiera</option><option>Bajo</option><option>Medio</option><option>Alto</option></select></label>
-  <label>Idioma<select name="language"></select></label>
-  <label>Palabras en el título<input name="q"></label>
-  <label class="check"><input type="checkbox" name="faceless"> Solo faceless</label>
-  <div class="quick wide">
-    <button type="button" data-set="week_views=500000">500K+ en 7 días</button>
-    <button type="button" data-set="week_views=100000">Subiendo (100K+ en 7 días)</button>
-    <button type="button" id="clearFilters">Quitar filtros</button>
-    <input type="hidden" name="week_views">
-  </div>
-</form>
-
-<div id="bulk">
-  <span id="count"></span>
-  <span class="sel">
-    <b id="selCount">0 seleccionados</b>
-    <button data-status="tracking">Fijar en seguimiento</button>
-    <button data-status="radar">Fijar en radar</button>
-    <button data-status="discarded">Descartar</button>
-    <button data-status="auto">Volver a automático</button>
-    <select id="bulkTag"></select>
-    <button id="bulkTagAdd">Etiquetar</button>
-    <button id="bulkTagRemove">Quitar etiqueta</button>
-  </span>
-  <span class="aibtns">
-    <button id="classifyBtn">Clasificar pendientes con IA</button>
-    <button id="reclassifyBtn">Re-etiquetar todos</button>
-  </span>
-</div>
-
-<div class="scroll">
-<table>
-  <thead><tr>
-    <th><input type="checkbox" id="selAll"></th>
-    <th data-sort="title">Canal</th>
-    <th data-sort="niche">Nicho</th>
-    <th data-sort="age_days">Edad</th>
-    <th data-sort="subscribers">Subs</th>
-    <th data-sort="subs_gain">+Subs</th>
-    <th data-sort="avg_views">Media/vídeo</th>
-    <th>Mejor vídeo</th>
-    <th data-sort="best_duration">Duración</th>
-    <th data-sort="best_views">Visitas</th>
-    <th data-sort="best_score" title="El mayor de: visitas/suscriptores y visitas/media del canal. En verde: outlier">Outlier</th>
-    <th data-sort="best_vph" title="Visitas por hora. En gris: media desde que se publicó (aún sin dos mediciones)">VPH</th>
-    <th data-sort="gain_24h">+24h</th>
-    <th data-sort="gain_48h">+48h</th>
-    <th data-sort="gain_7d">+7d</th>
-    <th>Acciones</th>
-  </tr></thead>
-  <tbody id="rows"></tbody>
-</table>
-</div>
-<div id="pager"><button id="prev">‹ Anterior</button> <span id="pageInfo"></span> <button id="next">Siguiente ›</button></div>
+  <section id="page-ajustes" class="page">
+    <div class="card">
+      <h2>Reglas automáticas</h2>
+      <p>Deciden qué entra en seguimiento y qué se archiva.</p>
+      <div id="rulesForm" class="more"></div>
+      <button id="rulesSave" class="btn primary">Guardar y aplicar</button>
+      <button id="rulesReset" class="btn">Valores por defecto</button>
+    </div>
+    <div class="card">
+      <h2>Mis etiquetas</h2>
+      <div class="inline"><input id="tagName" placeholder="Nueva etiqueta (ej. Replicable)"><button id="tagAdd" class="btn">Crear</button></div>
+      <div id="tagList" class="badges"></div>
+    </div>
+    <div class="card">
+      <h2>Clasificación con IA</h2>
+      <p>Pone nicho, subnicho, estilo, faceless y RPM estimado. Envía a Gemini nombre, parte de la descripción y 5 títulos de cada canal.</p>
+      <button id="classifyBtn" class="btn ai"></button>
+      <button id="reclassifyBtn" class="btn ai">Re-etiquetar todos</button>
+    </div>
+    <div class="card" id="oldCard">
+      <h2>Descartados antiguos</h2>
+      <p>Canales que la herramienta anterior descartó por tener más de 30 días. Revisa 100 cada vez.</p>
+      <button id="oldBtn" class="btn"></button>
+    </div>
+  </section>
 </main>
 
-<dialog id="dialog"><h3 id="dlgTitle"></h3><div id="dlgBody"></div><menu id="dlgMenu"></menu></dialog>
+<dialog id="dialog"><div class="dlg-head"><h3 id="dlgTitle"></h3><button class="btn small ghost" id="dlgClose">✕</button></div><div id="dlgBody"></div></dialog>
 <div id="toast" hidden></div>
 <script src="/static/app.js"></script>
 </body>

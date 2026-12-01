@@ -162,6 +162,10 @@ class RuleTests(Base):
         self.assertEqual(metrics.gain(snaps, "views", 24), 600)
         self.assertEqual(metrics.gain(snaps, "views", 48), 800)
         self.assertIsNone(metrics.gain(snaps, "views", 168))
+        # una sola medición de hace 28 h no basta para inventar las de 48 h
+        two = [{"taken_at": ago(hours=28), "views": 0}, {"taken_at": iso(), "views": 2800}]
+        self.assertEqual(metrics.gain(two, "views", 24), 2400)
+        self.assertIsNone(metrics.gain(two, "views", 48))
         self.assertAlmostEqual(metrics.recent_vph(snaps), 25, places=1)
 
     def test_database_rejects_short_videos(self):
@@ -234,6 +238,28 @@ class FlowTests(Base):
         ai.classify_pending(self.con, client=Fake, sleep=sleeps.append)
         self.assertEqual(len(calls), 3)
         self.assertEqual(sleeps, [ai.BACKOFF[0], ai.BATCH_PAUSE])
+
+    def test_niche_ranking_and_video_list(self):
+        for i in range(12):
+            good = i < 6
+            self.channel(f"UC{i}", niche="Bueno" if good else "Flojo", status="tracking" if good else "radar")
+            self.video(vid(i), f"UC{i}", views=50_000 if good else 500)
+        self.channel("UCsolo", niche="Raro")
+        self.video(vid(99), "UCsolo", views=900_000)
+        ranking = query.niche_ranking(self.con)["niches"]
+        self.assertEqual([n["niche"] for n in ranking], ["Bueno", "Flojo", "Raro"])
+        self.assertEqual((ranking[0]["success_pct"], ranking[1]["success_pct"]), (100, 0))
+        self.assertGreater(ranking[0]["score"], ranking[1]["score"])
+        self.assertIsNone(ranking[2]["score"])  # un solo canal no entra en el ranking
+        out = query.videos(self.con, {"niche": "Bueno", "outliers": "1"}, page_size=4)
+        self.assertEqual((out["total"], len(out["rows"])), (6, 4))
+        self.assertEqual(out["rows"][0]["channel"]["niche"], "Bueno")
+        self.assertEqual(query.videos(self.con, {"published_days": "1"})["total"], 0)
+        self.assertEqual(query.overview(self.con)["week_outliers"], 7)
+
+    def test_romantic_is_not_history(self):
+        self.assertNotEqual(niches.base_niche("", [], "", ["Romantic love songs", "A romantic family"]), "Historia")
+        self.assertEqual(niches.base_niche("", [], "", ["The Roman Empire", "Romans at war"]), "Historia")
 
     def test_ai_off_by_default(self):
         self.assertFalse(ai.enabled(self.con))

@@ -8,7 +8,7 @@ import sys
 import threading
 import webbrowser
 
-from . import config, db, migrate
+from . import config, db, migrate, niches
 
 
 def low_priority():
@@ -23,7 +23,7 @@ def open_browser(url):
     for base in ("%ProgramFiles%", "%ProgramFiles(x86)%", "%LocalAppData%"):
         chrome = os.path.expandvars(base + r"\Google\Chrome\Application\chrome.exe")
         if os.path.exists(chrome):
-            subprocess.Popen([chrome, url])
+            subprocess.Popen([chrome, '--profile-directory=Default', url])
             return
     webbrowser.open(url)
 
@@ -51,6 +51,7 @@ def main():
         stats = migrate.run(con)
         if stats:
             print(f"Datos antiguos importados: {stats}")
+    niches.classify_pending(con)  # reaplica las reglas locales; no toca lo de la IA ni lo editado
     con.execute("UPDATE search_runs SET status='interrupted' WHERE status='running'")
     con.commit()
     con.close()

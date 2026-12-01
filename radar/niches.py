@@ -8,7 +8,7 @@ EDITABLE = ("niche", "subniche", "is_faceless", "content_style", "estimated_rpm_
 
 # nicho: (inicios de palabra en inglés y español, temas de topicDetails)
 NICHES = {
-    "Historia": (r"history|historia|ancient|antigu|empire|imperio|ww2|world war|guerra mundial|medieval|roman|egypt|"
+    "Historia": (r"history|historia|ancient|antigu|empire|imperio|ww2|world war|guerra mundial|medieval|romans?\b|roman empire|imperio romano|egypt|"
                  r"civiliz|battle|batalla|dinast", ()),
     "Mitología y religión": (r"myth|mitolog|bible|biblia|jesus|greek gods|norse|angel\b|prophec|profec", ("Religion",)),
     "True crime": (r"true crime|crimen|murder|asesin|killer|detective|police case|caso real|heist|robo\b", ()),

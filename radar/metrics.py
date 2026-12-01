@@ -29,7 +29,7 @@ def outlier(views, subscribers, average, rules):
 
 def gain(snaps, field, hours):
     """Ganancia en las últimas `hours` horas, comparando el último snapshot con el anterior más cercano a esa
-    distancia (se admite de 0,5x a 1,5x y se escala). None si todavía no hay historial suficiente.
+    distancia (se admite de 0,75x a 1,5x y se escala). None si todavía no hay historial suficiente.
     snaps: filas ordenadas por taken_at con 'taken_at' y `field`."""
     usable = [s for s in snaps if s[field] is not None]
     if len(usable) < 2:
@@ -39,7 +39,7 @@ def gain(snaps, field, hours):
     best = None
     for s in usable[:-1]:
         elapsed = (t_last - parse(s["taken_at"])) / timedelta(hours=1)
-        if 0.5 * hours <= elapsed <= 1.5 * hours:
+        if 0.75 * hours <= elapsed <= 1.5 * hours:
             if best is None or abs(elapsed - hours) < abs(best[0] - hours):
                 best = (elapsed, s)
     if best is None:
