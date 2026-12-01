@@ -261,6 +261,33 @@ class FlowTests(Base):
         self.assertNotEqual(niches.base_niche("", [], "", ["Romantic love songs", "A romantic family"]), "Historia")
         self.assertEqual(niches.base_niche("", [], "", ["The Roman Empire", "Romans at war"]), "Historia")
 
+    def test_niches_stay_general(self):
+        # la frase de búsqueda ya no se convierte en nicho; lo que no se reconoce va a "Otros"
+        self.assertEqual(niches.base_niche("understanding the housing market crash 2008 documentary", [], "", []),
+                         "Finanzas y negocios")
+        self.assertEqual(niches.base_niche("wealth inequality explained long essay", [], "", []), "Finanzas y negocios")
+        self.assertEqual(niches.base_niche("freud vs jung detailed analysis", [], "", []), "Psicología y desarrollo")
+        self.assertEqual(niches.base_niche("search for exoplanets detailed analysis", [], "", []), "Ciencia y espacio")
+        self.assertEqual(niches.base_niche("zzz qqq", [], "", []), niches.OTHER)
+
+    def test_normalize_old_names_and_facets(self):
+        self.channel("UCa", niche="Understanding the housing market crash 2008 documentary", niche_source="local",
+                     seed_keyword="understanding the housing market crash 2008 documentary")
+        self.channel("UCb", niche="Entretenimiento y Drama", niche_source="ai", ai_classified_at=iso())
+        self.channel("UCc", niche="Mi propio nicho", locked_fields='["niche"]')
+        self.channel("UCd", niche="Historia", status="discarded", status_reason="shorts")  # Shorts sin vídeos
+        for cid in ("UCa", "UCb", "UCc"):
+            self.video("v" + cid, cid)
+        self.assertEqual(niches.normalize(self.con), 2)
+        names = {r[0]: r[1] for r in self.con.execute("SELECT id, niche FROM channels")}
+        self.assertEqual(names["UCa"], "Finanzas y negocios")
+        self.assertEqual(names["UCb"], niches.OTHER)
+        self.assertEqual(names["UCc"], "Mi propio nicho")  # lo editado a mano se respeta
+        self.assertIsNone(self.con.execute("SELECT ai_classified_at FROM channels WHERE id='UCb'").fetchone()[0])
+        facets = query.facets(self.con)
+        self.assertNotIn("Historia", facets["niches"])  # un nicho que solo tiene Shorts archivados no aparece
+        self.assertEqual(facets["niche_counts"]["Finanzas y negocios"], 1)
+
     def test_ai_off_by_default(self):
         self.assertFalse(ai.enabled(self.con))
 

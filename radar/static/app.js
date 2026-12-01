@@ -104,7 +104,7 @@ async function loadState() {
   state = await api('/api/state');
   const f = $('#filters').elements;
   const nicheSel = $('#niche');
-  nicheSel.innerHTML = '<option value="">Todos los nichos</option>' + state.niches.map(n => `<option>${esc(n)}</option>`).join('');
+  nicheSel.innerHTML = '<option value="">Todos los nichos</option>' + state.niches.map(n => `<option value="${esc(n)}">${esc(n)}${state.niche_counts ? ` (${state.niche_counts[n]})` : ''}</option>`).join('');
   if (view.niche && !state.niches.includes(view.niche)) view.niche = '';
   nicheSel.value = view.niche;
   $('#nichePick').classList.toggle('active', !!view.niche);

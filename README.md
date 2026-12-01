@@ -21,6 +21,13 @@ Windows usa tu navegador predeterminado.
   No se usa `search.list`. Contador de cuota arriba (compartido con `niche_finder.py`; se reservan 1.000 unidades).
 - **Actualizar:** al abrir el panel si han pasado más de 24 h, o con "Actualizar radar". Se puede detener.
 
+## Nichos
+Una lista general de unos 30 nichos (Finanzas y negocios, Ciencia y espacio, Psicología y desarrollo, Historia…, más
+"Otros"). La frase con la que buscas **nunca** se convierte en nombre de nicho. Con el Modo IA, Gemini elige también
+de esa lista y pone el detalle en el subnicho. Al arrancar, los canales con un nombre que no sea de la lista se
+reclasifican (lo editado a mano no se toca). El desplegable solo muestra nichos con vídeos y cuántos canales tienen.
+Para añadir un nicho: una entrada en `NICHES` de `radar/niches.py`.
+
 ## Estados automáticos (reglas editables en el panel)
 - **En seguimiento:** canal de <= 180 días con un outlier o un vídeo de >= 25.000 visitas, o un pico de crecimiento.
 - **Outlier:** al menos **10.000 visitas** y >= 3x la media del canal **o** >= 3x sus suscriptores.

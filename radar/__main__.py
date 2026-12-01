@@ -51,7 +51,9 @@ def main():
         stats = migrate.run(con)
         if stats:
             print(f"Datos antiguos importados: {stats}")
-    niches.classify_pending(con)  # reaplica las reglas locales; no toca lo de la IA ni lo editado
+    fixed = niches.normalize(con)  # nichos siempre de la lista general; no toca lo editado a mano
+    if fixed:
+        print(f"Nichos generalizados en {fixed} canales")
     con.execute("UPDATE search_runs SET status='interrupted' WHERE status='running'")
     con.commit()
     con.close()

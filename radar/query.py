@@ -4,7 +4,7 @@ import statistics
 from collections import Counter
 from datetime import timedelta
 
-from . import config, db, metrics
+from . import config, db, metrics, niches
 from .util import iso, now, parse, to_int
 
 SORTS = {"title", "niche", "age_days", "subscribers", "avg_views", "best_views", "best_score", "best_duration",
@@ -195,7 +195,7 @@ def niche_ranking(con):
     vids = _group(con.execute("SELECT * FROM videos").fetchall(), "channel_id")
     groups = {}
     for c in con.execute("SELECT * FROM channels WHERE status_reason NOT IN ('shorts','deleted')"):
-        if c["niche"] and c["niche"] != "Sin clasificar" and c["id"] in vids:
+        if c["niche"] and c["niche"] not in ("Sin clasificar", niches.OTHER) and c["id"] in vids:
             groups.setdefault(c["niche"], []).append(c)
 
     out = []
@@ -259,13 +259,20 @@ def overview(con):
 
 
 def facets(con):
+    # solo nichos con canales que tengan vídeos (los Shorts archivados y los eliminados no cuentan)
+    live = ("EXISTS (SELECT 1 FROM videos v WHERE v.channel_id=channels.id) "
+            "AND status_reason NOT IN ('shorts','deleted')")
+
     def distinct(col):
         return [r[0] for r in con.execute(
-            f"SELECT DISTINCT {col} FROM channels WHERE {col} IS NOT NULL AND {col}!='' ORDER BY 1")]
+            f"SELECT DISTINCT {col} FROM channels WHERE {col} IS NOT NULL AND {col}!='' AND {live} ORDER BY 1")]
+    counts = {r[0]: r[1] for r in con.execute(
+        f"SELECT niche, COUNT(*) FROM channels WHERE niche IS NOT NULL AND niche!='' AND {live} GROUP BY niche")}
     return {
-        "niches": distinct("niche"),
+        "niches": sorted(counts), "niche_counts": counts,
         "subniches": [[r[0], r[1]] for r in con.execute(
-            "SELECT DISTINCT niche, subniche FROM channels WHERE subniche IS NOT NULL AND subniche!='' ORDER BY 2")],
+            f"SELECT DISTINCT niche, subniche FROM channels WHERE subniche IS NOT NULL AND subniche!='' "
+            f"AND {live} ORDER BY 2")],
         "styles": distinct("content_style"),
         "languages": [r[0] for r in con.execute(
             "SELECT DISTINCT lower(substr(language,1,2)) FROM videos WHERE language!='' ORDER BY 1")],

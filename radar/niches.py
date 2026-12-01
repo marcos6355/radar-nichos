@@ -17,14 +17,28 @@ NICHES = {
     "Historias narradas": (r"reddit|aita\b|revenge|venganza|story time|storytime|stories|historias|bedtime|cuentos", ()),
     "Infantil": (r"kids\b|niños|nursery|rhymes|toddler|baby\b|cartoon|dibujos animados", ()),
     "Animación": (r"animation|animated|animaci[oó]n|animado|anime\b|manga\b|toons", ()),
-    "Ciencia y espacio": (r"science|ciencia|space\b|espacio|universe|universo|planet|physics|f[ií]sica|nasa|galax", ()),
+    "Ciencia y espacio": (r"science|ciencia|space\b|espacio|universe|universo|planet|physics|f[ií]sica|nasa|galax|"
+                          r"exoplanet|dark matter|solar system|fermi paradox|pulsar|magnetar|black hole|agujero negro|"
+                          r"astronom|cosmos|quantum|cu[aá]ntic|voyager|telescope|big bang|biolog|chemistry|qu[ií]mica|jwst|"
+                          r"james webb|webb\b|asteroid|meteor|eclipse", ()),
     "Geografía y países": (r"geograph|geograf|countries|pa[ií]ses|country comparison|mapas?\b|maps?\b", ()),
     "Finanzas y negocios": (r"financ|finanzas|money|dinero|invest|invert|stocks?\b|bolsa|crypto|cripto|business|negocio|"
-                            r"econom|millionaire|millonario|passive income", ("Business",)),
+                            r"econom|millionaire|millonario|passive income|housing market|mortgage|hipoteca|recession|"
+                            r"recesi[oó]n|depression|inflation|inflaci[oó]n|monetary|central bank|banco central|"
+                            r"interest rates?|trade deficit|supply chain|inequalit|desigualdad|gdp\b|\bdebt\b|deuda|"
+                            r"taxes|impuestos|wealth|riqueza|capitalis|market crash|stock market|banks?\b|banking|"
+                            r"mercado|retirement|jubilaci[oó]n|credit score|bitcoin|ethereum|blockchain|fiat|currency|divisas?\b|"
+                            r"compound interest|inter[eé]s compuesto|billionaires?|multimillonario|get rich|"
+                            r"\brich\b|\bpoor\b|pobreza|\bpobre|\bricos?\b|salary|sueldo|salario|entrepreneur|emprendi|"
+                            r"marketing|dropship|side hustle|brands?\b|marcas?\b|bankrupt|quiebra|e-?commerce|startup|"
+                            r"shopify|freelanc|copywrit|\bsales\b|ventas", ("Business",)),
+    "Inmobiliaria": (r"real estate|inmobiliari|first house|first home|buy a house|buying a house|comprar (una )?casa|"
+                     r"landlord|propietario|alquiler|\brent(ing)?\b|property|propiedades|airbnb|home ?buying", ()),
     "Tecnología e IA": (r"tech|tecnolog|artificial intelligence|inteligencia artificial|chatgpt|iphone|gadget|software|"
-                        r"ai news", ("Technology",)),
+                        r"ai news|\bai\b|cybersecurity|ciberseguridad|hacking|internet\b|algorithm|algoritmo", ("Technology",)),
     "Psicología y desarrollo": (r"psycholog|psicolog|stoic|estoic|motivat|motivaci[oó]n|self improvement|mindset|"
-                                r"disciplin|h[aá]bitos", ()),
+                                r"disciplin|h[aá]bitos|psychoanaly|freud|jung\b|therapy|terapia|cognitive|brain|"
+                                r"cerebro|philosoph|filosof|personality|narcissis|anxiety|ansiedad", ()),
     "Salud y fitness": (r"health|salud|fitness|workout|diet\b|dieta|nutrition|nutrici[oó]n|yoga|ejercicio",
                         ("Health", "Physical fitness")),
     "Relajación y sueño": (r"sleep|dormir|relax|meditat|meditaci[oó]n|lofi|lo-fi|rain sounds|lluvia|asmr|ambience", ()),
@@ -40,7 +54,19 @@ NICHES = {
     "Cocina": (r"cooking|cocina|recipe|receta|food\b|comida|mukbang", ("Food",)),
     "Curiosidades y rankings": (r"top 10|facts\b|curiosidades|datos curiosos|what if|qu[eé] pasar[ií]a|did you know|"
                                 r"sab[ií]as", ()),
+    "Política y actualidad": (r"politic|pol[ií]tic|election|elecci[oó]n|government|gobierno|geopolit|ukraine|ucrania|"
+                              r"russia|rusia|israel|trump|news\b|noticias|sanction|diplomac|war in|guerra de",
+                              ("Politics", "Society")),
+    "Deportes": (r"soccer|football|f[uú]tbol|nba\b|basketball|baloncesto|nfl\b|ufc\b|boxing|boxeo|tennis|tenis|"
+                 r"olympic|ol[ií]mpic|sports?\b|deportes?\b|formula 1|\bf1\b|messi|ronaldo|athlete", ("Sport",)),
+    "Humor y comedia": (r"comedy|comedia|funny|humor|prank|bromas?\b|memes?\b|sketch|stand.?up|parody|parodia|"
+                        r"try not to laugh", ("Humour",)),
+    "Educación y aprendizaje": (r"learn|aprend|tutorial|course|curso|lesson|lecci[oó]n|how to study|language|idioma|"
+                                r"english lesson|programming|programaci[oó]n|math\b|matem[aá]tic|grammar", ("Education",)),
+    "Hogar y manualidades": (r"diy\b|home improvement|renovation|reforma|garden|jard[ií]n|crafts?\b|manualidades|"
+                             r"woodworking|carpinter|interior design|decoraci[oó]n|cleaning|limpieza", ()),
 }
+OTHER = "Otros"   # lo que ninguna regla reconoce: nunca se usa la frase de búsqueda como nombre de nicho
 _PATTERNS = {name: re.compile(r"\b(?:" + words + ")", re.I) for name, (words, _) in NICHES.items()}
 _GENERIC_TOPICS = ("Entertainment", "Lifestyle (sociology)", "Society", "Knowledge")
 
@@ -85,12 +111,7 @@ def base_niche(seed, topics, description, titles):
             score[name] += 2
         score[name] += min(sum(1 for t in texts if pattern.search(t)), 6)
     best = score.most_common(1)
-    if best and best[0][1] >= 2:
-        return best[0][0]
-    if seed:
-        return seed.strip().capitalize()
-    specific = [t for t in topics if t not in _GENERIC_TOPICS]
-    return specific[0] if specific else "Sin clasificar"
+    return best[0][0] if best and best[0][1] >= 2 else OTHER
 
 
 def locked(row):
@@ -125,6 +146,21 @@ def edit_manual(con, channel_id, values):
     if "niche" in values and not (values["niche"] or "").strip():
         con.execute("UPDATE channels SET niche_source='' WHERE id=?", (channel_id,))
         classify_pending(con, [channel_id])
+
+
+def normalize(con):
+    """Los nichos tienen que ser de la lista general. Un canal con un nombre de otro tipo (la frase de una
+    búsqueda, un nombre libre de la IA de una versión anterior) vuelve a clasificarse, y la IA lo repetirá.
+    Lo editado a mano no se toca. Devuelve cuántos canales cambiaron."""
+    valid = set(NICHES) | {OTHER}
+    n = 0
+    for row in con.execute("SELECT id, niche, locked_fields FROM channels").fetchall():
+        if row["niche"] in valid or "niche" in json.loads(row["locked_fields"] or "[]"):
+            continue
+        con.execute("UPDATE channels SET niche_source='', ai_classified_at=NULL WHERE id=?", (row["id"],))
+        n += 1
+    classify_pending(con)
+    return n
 
 
 def classify_pending(con, channel_ids=None):
