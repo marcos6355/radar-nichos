@@ -17,6 +17,11 @@ def low_priority():
         k.GetCurrentProcess.restype = ctypes.c_void_p
         k.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
         k.SetPriorityClass(k.GetCurrentProcess(), 0x4000)  # BELOW_NORMAL
+    else:
+        try:
+            os.nice(10)  # Linux/macOS: prioridad baja
+        except Exception:
+            pass
 
 
 def open_browser(url):

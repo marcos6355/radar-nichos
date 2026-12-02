@@ -125,3 +125,10 @@ If the quota runs out mid-run, what was found so far is kept. YouTube sometimes 
 - **Faceless** = faces in at most 20% of the top Shorts thumbnails → "yes", at most 50% → "maybe". It's an estimate,
   so check the channel yourself.
 - **Niche** = the search that first found the channel, plus the most common words in its titles.
+
+## En Linux
+1. Descarga el repo (ZIP desde GitHub o `git clone`) y entra en la carpeta.
+2. Crea el archivo `.env` con tus claves (`YT_API_KEY=...` y `GEMINI_API_KEY=...`); no va en git.
+3. Si quieres tus datos de siempre, copia a mano la carpeta `data/` (la base de datos `radar.db`); si no, empieza de cero.
+4. `bash setup.sh` (una vez) y luego `bash iniciar.sh` cada vez que lo quieras abrir.
+5. Pasada diaria automática: `run_daily.sh` con `crontab -e` (ver el propio archivo).
